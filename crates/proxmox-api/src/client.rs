@@ -173,17 +173,32 @@ impl ProxmoxClient {
     // ── Cluster ──────────────────────────────────────────────────────
 
     pub async fn cluster_status(&self) -> Result<Vec<NodeSummary>, Error> {
-        // The `/cluster/status` endpoint returns entries for the cluster
-        // itself *and* each node.  Cluster-level entries lack a `node`
-        // field, so we deserialise as untyped values first, then filter
-        // and re-deserialise only entries that have one.
+        // `/cluster/status` returns entries with `type` "cluster" or
+        // "node".  Only node entries have the fields we need, and those
+        // use `name` (not `node`) and `online: bool` (not `status:
+        // string`).  We filter for type=="node", then rename `name` to
+        // `node` and convert `online` into `status`.
         let values: Vec<serde_json::Value> = self.get("cluster/status").await?;
         let mut nodes = Vec::with_capacity(values.len());
         for v in values {
-            if v.get("node").and_then(|n| n.as_str()).is_some() {
-                if let Ok(n) = serde_json::from_value(v) {
-                    nodes.push(n);
-                }
+            let mut obj = match v {
+                serde_json::Value::Object(o) => o,
+                _ => continue,
+            };
+            if obj.get("type").and_then(|t| t.as_str()) != Some("node") {
+                continue;
+            }
+            // name → node
+            if let Some(name) = obj.remove("name") {
+                obj.insert("node".to_string(), name);
+            }
+            // online (bool) → status (string)
+            if let Some(online) = obj.remove("online") {
+                let s = if online.as_bool().unwrap_or(false) { "online" } else { "offline" };
+                obj.insert("status".to_string(), serde_json::Value::String(s.to_string()));
+            }
+            if let Ok(n) = serde_json::from_value(serde_json::Value::Object(obj)) {
+                nodes.push(n);
             }
         }
         Ok(nodes)
