@@ -196,10 +196,7 @@ pub fn build_storage_list_embed(
             .used_fraction
             .map(|f| format!("{:.1}%", f * 100.0))
             .unwrap_or_default();
-        let active = s
-            .active
-            .map(|a| if a == 1 { "active" } else { "inactive" })
-            .unwrap_or("?");
+        let active = s.status.as_deref().unwrap_or("?");
         desc.push_str(&format!(
             "{status_icon} **{name}** — {kind} | {content} | {usage} used | {active}\n",
             name = s.storage,
