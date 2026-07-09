@@ -325,6 +325,9 @@ pub struct UserCreateOptions {
 #[derive(Debug, Deserialize)]
 pub struct AclEntry {
     pub path: String,
+    /// Some ACL entries (e.g. user-only entries without explicit role
+    /// assignment) may not include the `roles` field.
+    #[serde(default)]
     pub roles: String,
     pub users: Option<String>,
     pub groups: Option<String>,
